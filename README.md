@@ -36,16 +36,26 @@ A partir dessa narrativa, o ARI utiliza o labirinto como representação dos con
 ## 🧭​ Requisitos principais
 O escopo inicial do ARI está organizado em cinco requisitos funcionais, que definem as funcionalidades do projeto na primeira release.
 
-### Release 01
+### Release 1.0 (Não aplicável)
+Não houve requisitos associados a primeira avaliação.
+
+### Release 2.0 
 | ID | Requisito funcional |
 |---|---|
 | **RF01** | Cadastro de perfil (CRUD completo) |
-| **RF02** | Cadastro e gerenciamento de comportamentos (CRUD completo) | 
+| **RF02** | Cadastro de comportamentos (CRUD completo) | 
 | **RF03** | Registro diário | 
 | **RF04** | Menu Inicial | 
 | **RF05** | Interface gráfica | 
 
-#### Tabela de requisitos completa
+### Release 3.0
+| ID | Requisito funcional |
+|---|---|
+| **RF06** | Contador de período desde a última ocorrência |
+| **RF07** | Oferecer atividades alternativas | 
+| **RF08** | Dashboard de acompanhamento | 
+| **RF09** | Inserir API de Biblioteca Digital | 
+| **RF10** | Minigame 1 (TERMO) | 
 
 <a id="ferramentas"></a>
 ## 🛠️​ Ferramentas e Bibliotecas
@@ -56,62 +66,37 @@ O desenvolvimento do sistema é feito totalmente na linguagem Python, utilizando
 | [**CustomTkinter**](https://customtkinter.tomschimansky.com/) | Desenvolvimento da interface gráfica |
 | [**SQLite**](https://www.sqlite.org/) | Armazenamento e gerenciamento de dados |
 | [**Open Library API**](https://openlibrary.org/developers/api) | API de consulta e leitura de livros digitais |
-| [**Pygame**](https://www.pygame.org/) | Desenvolvimento de jogos interativos |
 
 <a id="execucao"></a>
-## ​▶️​ Instalação e execução do ARI
-### 1. Pré-requisitos para a instalação 
-- Python 3.10 ou superior.
-- Git instalado.
-- Um editor de código, como Visual Studio Code.
+## ▶️ Instalação e execução
+## ▶️ Instalação e execução
 
-### 2. clone o repositório
-Abra o terminal e execute:
+**Pré-requisitos:** Python 3.10+, Git e um editor de código (exemplo: VS Code).
+
+**1. Clone o repositório:**
+
 ```bash
 git clone https://github.com/Laryib/ARI.git
-```
-
-Entre na pasta do projeto:
-
-```bash
 cd ARI
 ```
 
-### 3. Criar o ambiente virtual
+**2. Crie e ative o ambiente virtual:**
 
 ```bash
 python -m venv venv
 ```
 
-Ative o ambiente virtual:
+- **Windows:** `venv\Scripts\activate`
+- **Linux/macOS:** `source venv/bin/activate`
 
-**Windows:**
-```bash
-venv\Scripts\activate
-```
-
-**Linux/macOS:**
-```bash
-source venv/bin/activate
-```
-
-### 4. Instalar as dependências
-
-Com o ambiente virtual ativado, execute:
+**3. Instale as dependências e execute:**
 
 ```bash
 pip install -r requirements.txt
-```
-
-### 5. Executar a aplicação
-
-Para iniciar o ARI, execute:
-
-```bash
 python main.py
 ```
 
-A aplicação será iniciada e estará pronta para uso! 
+O ARI será iniciado.
 
 <a id="documentacao"></a>
 ## 🗂️​ Outras documentações
