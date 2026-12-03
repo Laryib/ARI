@@ -69,7 +69,6 @@ O desenvolvimento do sistema é feito totalmente na linguagem Python, utilizando
 
 <a id="execucao"></a>
 ## ▶️ Instalação e execução
-## ▶️ Instalação e execução
 
 **Pré-requisitos:** Python 3.10+, Git e um editor de código (exemplo: VS Code).
 
