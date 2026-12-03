@@ -1,138 +1,54 @@
-# testes/teste_usuario.py
-# Este arquivo contém testes para a classe Usuario, verificando a validação de dados de entrada.
+# Testes automatizados do cadastro, consulta, atualização e exclusão de usuários.
 
-from modelos.usuario import Usuario
+import os
+import unittest
 from banco import Banco
+from modelos.usuario import Usuario
 
-banco = Banco("teste_ari.db")
-banco.criar_tabelas_usuarios()
 
-# ---------------------------------------------------------------------------------------------------
-"""Teste 01 - Validação de nome, email e senha do usuário."""
+class TesteUsuario(unittest.TestCase):
+    def setUp(self):
+        self.nome_banco = "teste_usuario.db"
+        if os.path.exists(self.nome_banco):
+            os.remove(self.nome_banco)
+        self.banco = Banco(self.nome_banco)
+        self.banco.criar_tabelas_usuarios()
 
-testes = [
-    Usuario("", "maria@email.com", "senha1234"),    # nome vazio
-    Usuario("Maria", "", "senha1234"),              # email vazio
-    Usuario("Maria", "mariaemail.com", "senha1234"),# sem @
-    Usuario("Maria", "maria@email.org", "senha1234"),# sem .com/.br
-    Usuario("Maria", "maria@email.com", ""),        # senha vazia
-    Usuario("Maria", "maria@email.com", "abc12"),   # senha curta
-    Usuario("Maria", "maria@email.com", "abcdefgh"),# sem número
-    Usuario("Maria", "maria@email.com", "senha1234"),# tudo certo
-]
+    def tearDown(self):
+        if os.path.exists(self.nome_banco):
+            os.remove(self.nome_banco)
 
-for usuario in testes:
-    try:
+    def test_validar_usuario(self):
+        usuario = Usuario("Maria", "maria@email.com", "senha1234")
         usuario.validar_usuario()
-        print("OK, passou")
-    except ValueError as erro:
-        print(erro)
-#---------------------------------------------------------------------------------------------------
-"""Teste 02 - Cadastro de usuário no banco de dados e verificação de email existente."""
+        self.assertEqual(usuario.email, "maria@email.com")
 
-usuario = Usuario("Maria", "maria@email.com", "senha1234")
-try:
-    banco.cadastrar_usuario(usuario)
-    print("Cadastrado!")
-except ValueError as erro:
-    print(erro)
+    def test_rejeitar_usuario_invalido(self):
+        usuario = Usuario("", "maria@email.com", "senha1234")
+        with self.assertRaises(ValueError):
+            usuario.validar_usuario()
 
-print(banco.email_existe("maria@email.com"))
+    def test_criar_consultar_atualizar_e_excluir(self):
+        usuario = Usuario("Maria", "maria@email.com", "senha1234")
+        self.assertTrue(self.banco.cadastrar_usuario(usuario))
+        cadastrado = self.banco.consultar_usuario_email("maria@email.com")
+        self.assertIsNotNone(cadastrado)
 
-#---------------------------------------------------------------------------------------------------
-"""Teste 03 - Consulta de usuário no banco de dados."""
+        atualizado = Usuario("Maria Silva", "maria.silva@email.com", "senha5678")
+        self.assertTrue(self.banco.atualizar_usuario(cadastrado[0], atualizado))
+        consultado = self.banco.consultar_usuario(cadastrado[0])
+        self.assertEqual(consultado[1], "Maria Silva")
+        self.assertEqual(consultado[2], "maria.silva@email.com")
 
-usuario = banco.consultar_usuario(1)
-if usuario:
-    print("Usuário encontrado!")
-    print(usuario)
-else:
-    print("Usuário não encontrado.")
+        self.assertTrue(self.banco.deletar_usuario(cadastrado[0]))
+        self.assertIsNone(self.banco.consultar_usuario(cadastrado[0]))
 
-#---------------------------------------------------------------------------------------------------
-"""teste 04 - Atualização de usuário no banco de dados."""
-
-banco = Banco()
-
-print("\n--- CONFERINDO USUÁRIOS ---")
-
-for id_usuario in range(1, 10):
-    usuario = banco.consultar_usuario(id_usuario)
-    if usuario:
-        print(usuario)
-
-print("\n--- TESTE: E-MAIL DUPLICADO ---")
-
-usuario_atualizado = Usuario( "Maria Silva", "joao@email.com", "senha1234")
-
-try:
-    banco.atualizar_usuario(2, usuario_atualizado)
-    print("Atualização realizada.")
-
-except ValueError as erro:
-    print(f"Erro esperado: {erro}")
-
-print("\n--- CONFERINDO APÓS A TENTATIVA ---")
-print(banco.consultar_usuario(2))
-
-#---------------------------------------------------------------------------------------------------
-"""teste 05 - Deleção de usuário no banco de dados."""
-
-# TESTE 1: Preparar usuário para exclusão
-print("\n--- TESTE 1: CADASTRANDO USUÁRIO ---")
-
-usuario = Usuario("Teste Delete", "teste_delete@email.com", "senha1234")
-
-try:
-    if not banco.email_existe(usuario.email):
-        banco.cadastrar_usuario(usuario)
-        print("Usuário cadastrado para o teste.")
-    else:
-        print("Usuário de teste já existe.")
-
-except ValueError as erro:
-    print(f"Erro: {erro}")
+    def test_email_duplicado(self):
+        usuario = Usuario("Maria", "maria@email.com", "senha1234")
+        self.banco.cadastrar_usuario(usuario)
+        with self.assertRaises(ValueError):
+            self.banco.cadastrar_usuario(Usuario("Outra pessoa", "maria@email.com", "senha5678"))
 
 
-# TESTE 2: Consultar usuário
-print("\n--- TESTE 2: CONSULTANDO USUÁRIO ---")
-
-usuario_encontrado = banco.consultar_usuario(
-    next(
-        (i for i in range(1, 100) 
-         if (u := banco.consultar_usuario(i)) and u[2] == "teste_delete@email.com"),
-        -1
-    )
-)
-
-if usuario_encontrado:
-    print("Usuário encontrado:", usuario_encontrado)
-
-
-# TESTE 3: Excluir usuário
-print("\n--- TESTE 3: EXCLUINDO USUÁRIO ---")
-
-try:
-    resultado = banco.deletar_usuario(usuario_encontrado[0])
-
-    if resultado:
-        print("Usuário excluído com sucesso!")
-
-except (ValueError, TypeError) as erro:
-    print(f"Erro: {erro}")
-
-
-# TESTE 4: Consultar após exclusão
-print("\n--- TESTE 4: VERIFICANDO EXCLUSÃO ---")
-
-print(banco.consultar_usuario(usuario_encontrado[0]))
-
-
-# TESTE 5: Excluir ID inexistente
-print("\n--- TESTE 5: ID INEXISTENTE ---")
-
-try:
-    banco.deletar_usuario(999)
-
-except ValueError as erro:
-    print(f"Erro esperado: {erro}")
+if __name__ == "__main__":
+    unittest.main()

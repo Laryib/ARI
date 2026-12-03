@@ -5,7 +5,7 @@ import os
 import unittest
 
 from banco import Banco
-from modelos.registro import Registro
+from modelos.registros import Registro
 from modelos.usuario import Usuario
 
 

@@ -57,18 +57,44 @@ class Banco:
             conexao.close()
 
     def criar_tabelas_registros(self):
+        """Cria a tabela de registros e atualiza bancos antigos sem apagar dados."""
         conexao = self.conectar()
         if conexao:
             cursor = conexao.cursor()
-            cursor.execute( '''
+            cursor.execute('''
                 CREATE TABLE IF NOT EXISTS registros (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     id_usuario INTEGER NOT NULL,
                     data TEXT NOT NULL,
                     descricao TEXT NOT NULL,
-                    FOREIGN KEY (id_usuario)
-                    REFERENCES usuarios(id)
-                    ON DELETE CASCADE ) ''')
+                    realizou INTEGER,
+                    quantidade INTEGER NOT NULL DEFAULT 0,
+                    FOREIGN KEY (id_usuario) REFERENCES usuarios(id) ON DELETE CASCADE
+                )
+            ''')
+
+            colunas = [coluna[1] for coluna in cursor.execute("PRAGMA table_info(registros)").fetchall()]
+            if "realizou" not in colunas:
+                cursor.execute("ALTER TABLE registros ADD COLUMN realizou INTEGER")
+            if "quantidade" not in colunas:
+                cursor.execute("ALTER TABLE registros ADD COLUMN quantidade INTEGER NOT NULL DEFAULT 0")
+
+            cursor.execute('''
+                CREATE TABLE IF NOT EXISTS biblioteca_livros (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    id_usuario INTEGER NOT NULL,
+                    olid TEXT NOT NULL,
+                    titulo TEXT NOT NULL,
+                    autor TEXT,
+                    ano TEXT,
+                    capa_url TEXT,
+                    link TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'Na espera',
+                    UNIQUE(id_usuario, olid),
+                    FOREIGN KEY (id_usuario) REFERENCES usuarios(id) ON DELETE CASCADE
+                )
+            ''')
+
             conexao.commit()
             conexao.close()
 
@@ -118,6 +144,10 @@ class Banco:
             return resultado
         return None
     
+    def consultar_usuario(self, id_usuario):
+        """Mantém compatibilidade com testes e chamadas antigas pelo ID."""
+        return self.consultar_usuario_id(id_usuario)
+
     def consultar_usuario_email(self, email):
         conexao = self.conectar()
 
@@ -280,19 +310,40 @@ class Banco:
             return True
         return False        
 
-# RF03 - Crud de Registros diários -----------------------------------------------
-    def cadastrar_registro(self, registro):
-        """Cadastra um registro diário."""
-
-        registro.validar_registro()
-
+# RF03 - CRUD de Registros diários -----------------------------------------------
+    def consultar_registro_data(self, id_usuario, data):
+        """Consulta se o usuário já possui registro na data informada."""
         conexao = self.conectar()
-
         if conexao:
             cursor = conexao.cursor()
-            cursor.execute("""
-                INSERT INTO registros (id_usuario, data, descricao)
-                VALUES (?, ?, ?) """, (registro.id_usuario, registro.data, registro.descricao ) )
+            cursor.execute("SELECT id, id_usuario, data, descricao, realizou, quantidade FROM registros WHERE id_usuario = ? AND data = ? ORDER BY id DESC LIMIT 1", (id_usuario, data))
+            resultado = cursor.fetchone()
+            conexao.close()
+            return resultado
+        return None
+
+    def cadastrar_registro(self, registro):
+        """Insere um registro ou atualiza o existente para o mesmo dia."""
+        registro.validar_registro()
+        conexao = self.conectar()
+        if conexao:
+            cursor = conexao.cursor()
+            existente = cursor.execute(
+                "SELECT id FROM registros WHERE id_usuario = ? AND data = ? ORDER BY id DESC LIMIT 1",
+                (registro.id_usuario, registro.data)
+            ).fetchone()
+
+            if existente:
+                cursor.execute('''
+                    UPDATE registros
+                    SET descricao = ?, realizou = ?, quantidade = ?
+                    WHERE id = ?
+                ''', (registro.descricao, int(registro.realizou), registro.quantidade, existente[0]))
+            else:
+                cursor.execute('''
+                    INSERT INTO registros (id_usuario, data, descricao, realizou, quantidade)
+                    VALUES (?, ?, ?, ?, ?)
+                ''', (registro.id_usuario, registro.data, registro.descricao, int(registro.realizou), registro.quantidade))
 
             conexao.commit()
             conexao.close()
@@ -300,42 +351,134 @@ class Banco:
         return False
 
     def listar_registros(self, id_usuario):
-        """Lista os registros de um usuário."""
-
+        """Lista registros em ordem cronológica decrescente."""
         conexao = self.conectar()
-
         if conexao:
             cursor = conexao.cursor()
-
-            cursor.execute("""
-                SELECT id, id_usuario, data, descricao
+            cursor.execute('''
+                SELECT id, id_usuario, data, descricao, realizou, quantidade
                 FROM registros
                 WHERE id_usuario = ?
-                ORDER BY id DESC
-                """, (id_usuario,) )
-
+                ORDER BY substr(data, 7, 4) || substr(data, 4, 2) || substr(data, 1, 2) DESC
+            ''', (id_usuario,))
             registros = cursor.fetchall()
             conexao.close()
-
             return registros
         return []
 
     def deletar_registro(self, id_registro, id_usuario):
         """Exclui um registro pertencente ao usuário."""
-
         conexao = self.conectar()
-
         if conexao:
             cursor = conexao.cursor()
-
-            cursor.execute("""
-                DELETE FROM registros
-                WHERE id = ? AND id_usuario = ?
-                """, (id_registro, id_usuario) )
-
+            cursor.execute("DELETE FROM registros WHERE id = ? AND id_usuario = ?", (id_registro, id_usuario))
             conexao.commit()
             excluido = cursor.rowcount > 0
             conexao.close()
-
             return excluido
+        return False
+
+    def obter_periodo_desde_ultima_ocorrencia(self, id_usuario):
+        """Calcula os dias desde a última ocorrência; sem ocorrências, usa o início do acompanhamento."""
+        from datetime import datetime, date
+        comportamento = self.consultar_comportamento(id_usuario)
+        if not comportamento:
+            return None
+
+        conexao = self.conectar()
+        registros = []
+        if conexao:
+            cursor = conexao.cursor()
+            cursor.execute("SELECT data FROM registros WHERE id_usuario = ? AND realizou = 1", (id_usuario,))
+            registros = cursor.fetchall()
+            conexao.close()
+
+        if registros:
+            datas = [datetime.strptime(item[0], "%d/%m/%Y").date() for item in registros]
+            data_base = max(datas)
+            origem = "Última ocorrência informada"
+        else:
+            data_base = datetime.strptime(comportamento[4], "%d/%m/%Y").date()
+            origem = "Início do acompanhamento"
+
+        dias = max((date.today() - data_base).days, 0)
+        return {"dias": dias, "data_base": data_base.strftime("%d/%m/%Y"), "origem": origem}
+
+    def obter_resumo_dashboard(self, id_usuario):
+        """Reúne as informações necessárias para o painel de acompanhamento."""
+        comportamento = self.consultar_comportamento(id_usuario)
+        if not comportamento:
+            return None
+
+        registros = self.listar_registros(id_usuario)
+        total_ocorrencias = sum(int(registro[5] or 0) for registro in registros if int(registro[4] or 0) == 1)
+        periodo = self.obter_periodo_desde_ultima_ocorrencia(id_usuario)
+        ultima_ocorrencia = None
+        ocorrencias = [registro for registro in registros if int(registro[4] or 0) == 1]
+        if ocorrencias:
+            ultima_ocorrencia = ocorrencias[0][2]
+
+        return {
+            "comportamento": comportamento,
+            "total_registros": len(registros),
+            "total_ocorrencias": total_ocorrencias,
+            "ultima_ocorrencia": ultima_ocorrencia,
+            "periodo": periodo,
+            "registros": registros
+        }
+
+# RF09 - Biblioteca pessoal de livros -------------------------------------------------------
+    def salvar_livro(self, id_usuario, livro, status="Na espera"):
+        """Adiciona um livro da Open Library à biblioteca pessoal do usuário."""
+        conexao = self.conectar()
+        if conexao:
+            cursor = conexao.cursor()
+            cursor.execute('''
+                INSERT OR IGNORE INTO biblioteca_livros
+                (id_usuario, olid, titulo, autor, ano, capa_url, link, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ''', (id_usuario, livro["olid"], livro["titulo"], livro.get("autor"),
+                  livro.get("ano"), livro.get("capa_url"), livro["link"], status))
+            inserido = cursor.rowcount > 0
+            conexao.commit()
+            conexao.close()
+            return inserido
+        return False
+
+    def listar_livros(self, id_usuario):
+        """Lista os livros salvos pelo usuário."""
+        conexao = self.conectar()
+        if conexao:
+            cursor = conexao.cursor()
+            cursor.execute('''
+                SELECT id, olid, titulo, autor, ano, capa_url, link, status
+                FROM biblioteca_livros WHERE id_usuario = ? ORDER BY titulo COLLATE NOCASE
+            ''', (id_usuario,))
+            livros = cursor.fetchall()
+            conexao.close()
+            return livros
+        return []
+
+    def atualizar_status_livro(self, id_livro, id_usuario, status):
+        """Atualiza o status de leitura de um livro do próprio usuário."""
+        conexao = self.conectar()
+        if conexao:
+            cursor = conexao.cursor()
+            cursor.execute("UPDATE biblioteca_livros SET status = ? WHERE id = ? AND id_usuario = ?", (status, id_livro, id_usuario))
+            conexao.commit()
+            atualizado = cursor.rowcount > 0
+            conexao.close()
+            return atualizado
+        return False
+
+    def deletar_livro(self, id_livro, id_usuario):
+        """Remove um livro da biblioteca pessoal."""
+        conexao = self.conectar()
+        if conexao:
+            cursor = conexao.cursor()
+            cursor.execute("DELETE FROM biblioteca_livros WHERE id = ? AND id_usuario = ?", (id_livro, id_usuario))
+            conexao.commit()
+            removido = cursor.rowcount > 0
+            conexao.close()
+            return removido
         return False

@@ -2,17 +2,13 @@
 # Este arquivo define a classe TelaCadastro, que cria a interface gráfica para o cadastro de usuários
 
 import customtkinter as ctk
-from tkinter import messagebox
-from tkinter import PhotoImage
-from telas.textos import DESCRICAO_ARI, REQUISITOS_TEXTO
-from modelos.usuario import Usuario
-from banco import Banco
+from tkinter import messagebox, PhotoImage
 from datetime import datetime
 
-from banco import Banco
+from telas.textos import DESCRICAO_ARI, REQUISITOS_TEXTO
 from modelos.usuario import Usuario
 from modelos.comportamentos import Comportamento
-from modelos.registros import Registro
+from banco import Banco
 
 # Classe da Janela do ARI ----------------------------------------------------------------------------------------------------------------------
 class TelaARI (ctk.CTk):
@@ -521,6 +517,9 @@ class TelaARI (ctk.CTk):
         command=self.abrir_historico)
         self.botao_historico.pack(pady=7)
 
+        self.botao_dashboard = ctk.CTkButton(self, text="Painel de acompanhamento", width=380, height=42, fg_color="#3F5AA1", hover_color="#31477F", text_color="#FFFFFF", command=self.abrir_dashboard)
+        self.botao_dashboard.pack(pady=7)
+
         self.botao_acompanhamento = ctk.CTkButton(self, text="Meu acompanhamento", width=380, height=42, fg_color="#792929", hover_color="#6B2424",text_color="#FFFFFF",
         command=self.tela_meu_comportamento)
         self.botao_acompanhamento.pack(pady=7)
@@ -555,10 +554,15 @@ class TelaARI (ctk.CTk):
         TelaRegistro(self).tela_historico()
 
 # No menu - consultar Tela de atividades cognitiva (requisito futuro) ---------------------------------------------------------------------------------------------------------------------
-    def abrir_atividades_cognitivas(self):
-        """Apresenta a seção de atividades cognitivas."""
+    def abrir_dashboard(self):
+        """Abre o painel de acompanhamento (RF06 e RF08)."""
+        from telas.tela_dashboard import TelaDashboard
+        TelaDashboard(self).tela_dashboard()
 
-        messagebox.showinfo("ARI", "As atividades cognitivas ainda estão em desenvolvimento.")
+    def abrir_atividades_cognitivas(self):
+        """Abre as atividades alternativas do ARI (RF07)."""
+        from telas.tela_atividades import TelaAtividades
+        TelaAtividades(self).tela_atividades()
 
     def abrir_meu_perfil(self):
         """Apresenta os dados do usuário logado."""
